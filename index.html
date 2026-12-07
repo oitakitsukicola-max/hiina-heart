@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOVEハートキャッチゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+/* VOICE: にぎやかで、やさしい。お祭りの夜店のゲーム。
+   IDEA: 杵築の酢屋の坂。坂の上のおだいりさまが投げるハートを、坂の下のおひなさまが受けとめる。
+   PICTURE: ドット絵のゲーム画面そのもの。漆塗りの箱のような枠に入れる。
+   COLOUR and TYPE: 夜の藍 #1c1030、桃色 #ff5c8a、金 #ffd34d、生成り #fff3e6。DotGothic16。
+   LAYOUT: スクロールなしの1画面。題・ゲーム・操作ボタン・説明ボタン。説明は別画面で開く。 */
+:root{color-scheme:dark;--bg:#1c1030;--bg2:#2a1846;--ink:#fff3e6;--pink:#ff5c8a;--gold:#ffd34d;--lac:#7a1a2e;--dim:#c9b8d8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 "DotGothic16","Hiragino Kaku Gothic ProN",sans-serif}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{flex:none;padding:8px 12px 4px;text-align:center}
+.top p{margin:0;color:var(--gold);font-size:13px;line-height:1.3}
+.top h1{margin:1px 0;font-size:clamp(18px,5.2vw,26px);line-height:1.15;text-wrap:balance;font-weight:400;text-shadow:2px 2px 0 var(--pink)}
+</style>
+<header class="top">
+  <p>杵築市ひいなめぐり(2/14〜3/14)</p>
+  <h1>3月14日「ご縁を逃さない日」イベント</h1>
+  <p>酢屋の坂下広場で開催!!</p>
+</header>
+
+<style>
+.stage{flex:1;min-height:0;display:flex;justify-content:center;padding:6px 10px 10px}
+.box{height:100%;width:min(100%,460px);display:flex;flex-direction:column;background:var(--lac);padding:8px;border:3px solid #3a0a16;box-shadow:0 0 0 3px var(--gold)}
+.hud{flex:none;display:flex;align-items:center;gap:10px;padding:0 2px 4px;font-size:16px}
+.hud b{color:var(--gold);font-weight:400;font-size:20px}
+.hud .sp{flex:1}
+.snd{min-height:36px;min-width:44px;padding:0 8px;background:transparent;color:var(--dim);border:2px solid var(--dim);font-size:13px}
+.bar{flex:none;height:8px;background:#3a0a16;margin:0 2px 6px;border:2px solid #12081f}
+.bar i{display:block;height:100%;width:100%;background:var(--pink)}
+.wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.screen{position:relative;width:200px;height:300px;background:#12081f}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center;background:rgba(18,8,31,.84)}
+.ov[hidden]{display:none}
+.ov h2{margin:0;font-size:24px;font-weight:400;line-height:1.15}
+.ov p{margin:0;font-size:14px}
+.big{font-size:48px;line-height:1;color:var(--gold);text-shadow:3px 3px 0 var(--lac)}
+.btn{min-height:46px;padding:6px 24px;background:var(--pink);color:#1c1030;border:0;box-shadow:0 5px 0 #a02550;font-size:20px}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a02550}
+.ok{border:3px dashed var(--gold);padding:8px 12px;background:#2a1846}
+.ok strong{display:block;color:var(--gold);font-weight:400;font-size:20px}
+.code{font-size:26px;letter-spacing:.1em}
+.ctl{flex:none;display:flex;gap:8px;padding-top:8px}
+.ctl button{flex:1;min-height:48px;background:#3a0a16;color:var(--ink);border:2px solid var(--gold);font-size:20px;touch-action:none}
+.links{flex:none;display:flex;gap:8px;padding-top:6px}
+.links button{flex:1;min-height:40px;background:transparent;color:var(--gold);border:2px solid var(--gold);font-size:14px}
+</style>
+<main class="stage">
+  <div class="box">
+    <div class="hud"><span>ハート <b id="sc">0</b></span><span class="sp"></span><span>のこり <b id="tm">30</b>秒</span><button class="snd" id="snd" aria-pressed="true">音 ON</button></div>
+    <div class="bar"><i id="tb"></i></div>
+    <div class="wrap" id="wrap">
+      <div class="screen" id="scr">
+        <canvas id="cv" width="160" height="240" aria-label="ゲーム画面"></canvas>
+        <div class="ov" id="startOv">
+          <h2>ご縁を逃さず<br>キャッチ!</h2>
+          <p>坂の上のおだいりさまが<br>ハートを投げてくるよ。<br>カラスのふん・忍者の手裏剣・<br>いのししはよけてね!</p>
+          <p id="goalTxt" style="color:var(--gold)"></p>
+          <button class="btn" id="startBtn">スタート</button>
+          <p id="best" style="color:var(--dim);font-size:13px"></p>
+        </div>
+        <div class="ov" id="endOv" hidden>
+          <h2>おしまい!</h2>
+          <div class="big" id="endSc">0</div>
+          <div id="endMsg"></div>
+          <button class="btn" id="againBtn">もう一度</button>
+        </div>
+      </div>
+    </div>
+    <div class="ctl" aria-label="操作ボタン"><button id="lb" aria-label="左へ">◀</button><button id="rb" aria-label="右へ">▶</button></div>
+    <div class="links"><button data-open="howDlg">遊び方</button><button data-open="sponDlg">ご縁ハートの協賛</button></div>
+  </div>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(10,4,18,.8)}
+.dlg[hidden]{display:none}
+.panel{width:min(100%,440px);max-height:100%;overflow-y:auto;background:var(--bg2);border:3px solid var(--gold);padding:16px 18px}
+.panel h3{margin:0 0 8px;font-size:20px;font-weight:400;color:var(--gold)}
+.panel h4{margin:14px 0 4px;font-size:16px;font-weight:400;color:var(--pink)}
+.panel p{margin:0 0 6px;font-size:15px}
+.items{list-style:none;padding:0;margin:4px 0;display:grid;gap:6px}
+.items li{display:flex;align-items:center;gap:10px;font-size:15px}
+.items canvas{width:24px;height:24px;flex:none;image-rendering:pixelated}
+.note{font-size:13px;color:var(--dim)}
+.close{display:block;width:100%;margin-top:12px;min-height:44px;background:var(--pink);color:#1c1030;border:0;font-size:16px}
+.spon{list-style:none;padding:0;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px}
+.spon li{padding:4px 10px;border:2px solid var(--pink);font-size:14px}
+</style>
+<div class="dlg" id="howDlg" hidden role="dialog" aria-modal="true" aria-labelledby="howT">
+  <div class="panel">
+    <h3 id="howT">遊び方</h3>
+    <p>舞台は杵築の名所「酢屋の坂」。坂の上のおだいりさまが投げるハートを、坂の下のおひなさまで受けとめます。ときどきカラスがふんを落とし、忍者が手裏剣を投げ、いのししがジグザグに坂を下りてくるので、よけてください。</p>
+    <p>ハートを取るたびに「さくらさくら」のメロディが1音ずつ鳴ります。つづけて取ると曲になります。</p>
+    <p>画面をさわったまま左右に動かすか、◀ ▶ ボタンで動かします。パソコンでは ← → キーでも動きます。</p>
+    <ul class="items" id="legend"></ul>
+    <h4>ハートご縁ガチャ</h4>
+    <p id="gachaTxt"></p>
+    <p>「ガチャ1回OK」の画面が出たら、<b>スクリーンショットをとって</b>、会場のスタッフに見せてください。</p>
+    <h4>イベント</h4>
+    <p>日時:2027年3月14日(日)10:00〜15:00<br>場所:酢屋の坂下広場<br>主催:杵築市商工会青年部</p>
+    <button class="close" data-close>とじる</button>
+  </div>
+</div>
+<div class="dlg" id="sponDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sponT">
+  <div class="panel">
+    <h3 id="sponT">ご縁ハートの協賛</h3>
+    <p>日程:2027年3月14日(日)<br>時間:10時〜15時<br>場所:酢屋の坂下広場</p>
+    <p>「ご縁を逃さない日イベント」にて、ご縁ガチャを回した際に得ることのできる「ご縁のハート」を書いて下さった方を下記に掲載します。</p>
+    <h4>ご縁のハートを書いて下さった方</h4>
+    <ul class="spon" id="sponList"></ul>
+    <p class="note" id="sponEmpty">お名前は、ご本人の了承をいただいたうえで、ここでご紹介します。</p>
+    <button class="close" data-close>とじる</button>
+  </div>
+</div>
+
+<script>
+{
+// ===== 設定(ここを変えれば調整できます) =====
+const GAME_SEC = 30;      // 1回のゲームの秒数
+const GACHA_SCORE = 30;   // この点数以上でガチャOK
+
+const W = 160, H = 240;
+const cv = document.getElementById('cv'), cx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const PAL = {v:'#5a2f8c',V:'#2e1850',k:'#1a0f1f',f:'#ffe9d6',p:'#ff8fb1',P:'#ff5c8a',r:'#d0243f',R:'#8e1430',g:'#3fae6a',w:'#ffffff',y:'#ffd34d',Y:'#e0a020',d:'#7b7390',D:'#4a4460',o:'#ffb347',m:'#fff6c8',S:'#c8ced6',n:'#232340',b:'#8a6a4a',B:'#5a4030'};
+const SP = {
+  dairi:["......kk......","......kk......",".....kkkk.....","....kkkkkk....","...kffffffk...","...kfkffkfk...","...kffffffk...","....kffffk....","..kkkwwwwkkk..",".kkkkvwwvkkkk.","kkkkkvwwvkkkkk","kkkykvkkvkykkk",".kkkkkkkkkkkk.","..vvvvvvvvvv..","..VVVVVVVVVV.."],
+  dairiT:["......kk......","......kk......",".....kkkk.....","....kkkkkk....","...kffffffk...","...kfkffkfk.ff","...kffffffk.kk","....kffffk.kkk","..kkkwwwwkkkk.",".kkkkvwwvkkk..","kkkkkvwwvkkk..","kkkykvkkvkykk.",".kkkkkkkkkkkk.","..vvvvvvvvvv..","..VVVVVVVVVV.."],
+  hina:["......yy......",".....yYYy.....","....kkkkkk....","...kkkkkkkk...","...kffffffk...","...kfkffkfk...","...kffppffk...","....kffffk....","..rrrwwwwrrr..",".rrrrgwwgrrrr.","rrrrrgwwgrrrrr","rRrprgrrgrprRr",".rrrrrrrrrrrr.","..pppppppppp..","..PPPPPPPPPP.."],
+  heart:[".PP.PP.","PwPPPPP","PPPPPPP",".PPPPP.","..PPP..","...P..."],
+  gold:[".yy.yy.","ywyyyyy","yyyyyyy",".yYyYy.","..yyy..","...y..."],
+  peach:["...p...",".p.p.p.","..ppp..","ppPyPpp","..ppp..",".p.p.p.","...p..."],
+  poop:["..w..",".wdw.","wwdww",".www."],
+  shuriA:["...S...","...S...","..SDS..","SSDkDSS","..SDS..","...S...","...S..."],
+  shuriB:["S.....S",".S...S.","..SDS..","...k...","..SDS..",".S...S.","S.....S"],
+  crowA:["k.........k.",".kk.....kk..","..kkk.kkk...","...kkkkkyk..","....kkkkkoo.",".....kk....."],
+  crowB:["............","....kkkkk...","..kkkkkkyk..",".kk.kkkkkoo.","k....kk.....","............"],
+  boarA:["...BBBBB.....",".BBbbbbbBB...","BbbbbbbbbbBB.","BbbbbbbbbbkbB","BbbbbbbbbbbbP",".BbbbbbbbbBwB","..B.B..B.B...","..B.B..B.B..."],
+  boarB:["...BBBBB.....",".BBbbbbbBB...","BbbbbbbbbbBB.","BbbbbbbbbbkbB","BbbbbbbbbbbbP",".BbbbbbbbbBwB","...B.B..B.B..","..B...B...B.."],
+  ninja:["...nnnn...","..nnnnnnr.","..nffffnrr","..nnfnfn..","..nnnnnn..",".nnnnnnnn.","nn.nnnn.nn","n..nnnn..n","...nnnn...","...n..n...","..nn..nn.."],
+  lamp:["..k..",".mmm.","moyom","myyym","moyom",".mmm.","..k.."]
+};
+const KINDS = [
+  {s:'heart', pt:1, w:60, name:'ハート', note:'+1点'},
+  {s:'peach', pt:2, w:16, name:'桃の花', note:'+2点'},
+  {s:'gold',  pt:5, w:6,  name:'金のハート', note:'+5点(めずらしい)'},
+];
+const POOP={s:'poop',pt:-3,name:'カラスのふん',note:'-3点 よけてね'};
+const BOAR={s:'boarA',pt:-3,name:'いのしし',note:'-3点 ジグザグに坂を下りてくる'};
+const SHURI={s:'shuriA',pt:-3,name:'忍者の手裏剣',note:'-3点 よけてね'};
+
+function draw(ctx, rows, x, y, s=1, flip=false){
+  for(let j=0;j<rows.length;j++) for(let i=0;i<rows[j].length;i++){
+    const c = PAL[rows[j][flip?rows[j].length-1-i:i]]; if(!c) continue;
+    ctx.fillStyle = c; ctx.fillRect(x+i*s, y+j*s, s, s);
+  }
+}
+
+// ---- 背景(酢屋の坂)----
+const bg = document.createElement('canvas'); bg.width=W; bg.height=H;
+{
+  const b = bg.getContext('2d');
+  const R=(c,x,y,w,h)=>{ b.fillStyle=c; b.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); };
+  let seed=11; const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  // 空
+  ['#9fd3ee','#b0dbf2','#c2e4f5','#d3ecf8','#e2f3fa'].forEach((c,i)=>R(c,0,i*14,W,14));
+  R('#e2f3fa',0,70,W,30);
+  R('#2f6e2c',0,56,68,H); R('#6f6d68',90,59,70,H);
+  // 木のかたまり
+  const blob=(x0,y0,r,cols)=>{ for(let y=-r;y<=r;y++) for(let x=-r;x<=r;x++){
+    if(x*x+y*y*1.3<=r*r+rnd()*r*2){ R(cols[y<-r/3?0:(y>r/3?2:1)],x0+x,y0+y,1,1); } } };
+  const G=['#7cc062','#4a9a40','#2f6e2c'], G2=['#5f9e4f','#3a7c36','#24561f'];
+  blob(28,24,15,G); blob(138,26,17,G2); blob(104,46,9,G); blob(58,56,9,G2); blob(90,58,7,G); blob(46,62,11,G2); blob(58,70,7,G); blob(40,72,8,G);
+  // 石垣(石を積んだ壁)
+  const wall=(x,y,w,h,base,line,hi)=>{
+    R(base,x,y,w,h);
+    for(let yy=y,r=0;yy<y+h;yy+=5,r++){
+      R(line,x,yy,w,1);
+      for(let xx=x+(r%2?3:0);xx<x+w;xx+=6+Math.floor(rnd()*4)){ R(line,xx,yy,1,5); if(rnd()<.35) R(hi,xx+1,yy+1,3,1); }
+    }
+  };
+  // 左上:白い建物と石垣
+  R('#ecebe4',0,2,22,14); R('#5b5e66',0,0,24,4); R('#3c3f46',0,4,24,1);
+  wall(0,16,36,58,'#8d8a82','#5e5c56','#a8a59c');
+    // 灯籠(板張りの胴が下に広がる、どっしりした形)
+  const body=(cx,y,h,w0,w1)=>{ for(let r=0;r<h;r++){ const w=Math.round(w0+(w1-w0)*r/(h-1)), x=Math.round(cx-w/2);
+      R(r%2?'#3e3128':'#5a4432',x,y+r,w,1); R('#7a604a',x,y+r,1,1); R('#2e241d',x+w-1,y+r,1,1); } };
+  const lattice=(x,y,w,h)=>{ R('#4a3a2e',x,y,w,h); R('#eadcb2',x+1,y+1,w-2,h-2);
+      for(let i=x+3;i<x+w-1;i+=3) R('#7a604a',i,y+1,1,h-2); for(let j=y+3;j<y+h-1;j+=3) R('#7a604a',x+1,j,w-2,1); };
+  // 坂の上の灯籠(横向き:屋根が平ら)
+  R('#d8d2c4',68,33,22,1); R('#3e3128',68,34,22,2); R('#2e241d',70,36,18,1);
+  lattice(74,37,10,8); R('#4a3a2e',76,45,6,2);
+  body(79,47,12,6,14); R('#9e9380',70,59,18,2); R('#7d7262',70,61,18,1);
+
+  // 右上:土塀の建物
+  R('#5b5e66',104,30,56,5); for(let x=104;x<160;x+=3) R('#45484f',x,30,1,5);
+  R('#d8c79c',108,35,52,24); R('#c4b282',108,56,52,3);
+  R('#5b5e66',140,22,20,6); R('#ecebe4',142,28,18,8);
+  // 右の大きな石垣
+  wall(112,59,48,128,'#6f6d68','#4a4845','#8a8882');
+  R('#3f3d3a',112,59,2,128);
+  // 坂(石段から石だたみへ)
+  const top=60, Lx=y=>66-(y-top)/(H-top)*30, Rx=y=>86+(y-top)/(H-top)*26;
+  for(let y=top;y<H;y++){
+    const L=Lx(y), Rr=Rx(y), lw=2+(y-top)/(H-top)*10;
+    R('#b8ac97',L,y,Rr-L,1);
+    R('#9f937f',Rr,y,lw,1);            // 右側の細い通り
+    R('#7d7262',Rr,y,1,1);             // さかいの石
+    R('#857a69',L-1,y,1,1);
+  }
+  // 坂全体が石段(下にいくほど段が大きく見える)
+  let yy=top+1;
+  while(yy<H){
+    const g=1.5+(yy-top)/(H-top)*8.5, L=Lx(yy), Rr=Rx(yy), lw=2+(yy-top)/(H-top)*10;
+    const rise=Math.max(1,Math.round(g*.3));
+    R('#8a7f6c',L,yy,Rr-L,rise);            // 段の立ち上がり(かげ)
+    R('#cbbfaa',L,yy+rise,Rr-L,1);           // 段のふち(光)
+    R('#867b69',Rr,yy,lw,rise);              // 右の細い通りも段
+    if(g>3.5){                               // 踏み石のつなぎ目
+      for(let x=L+2+rnd()*6;x<Rr-2;x+=8+rnd()*8) R('#9e927e',x,yy+rise+1,1,Math.max(1,g-rise-1));
+    }
+    yy+=g;
+  }
+  // 坂のとちゅうの灯籠(屋根つき)
+  // とちゅうの灯籠(正面向き:屋根が山形)
+  R('#3e3128',57,88,8,1); R('#3e3128',54,89,14,1); R('#3e3128',51,90,20,2); R('#6b5644',50,92,22,1); R('#2e241d',52,93,18,1);
+  lattice(55,94,12,9);
+  body(61,103,16,8,16); R('#9e9380',51,119,20,3); R('#7d7262',51,122,20,1);
+  // 左の植えこみ(緑)と梅の花
+  const GB=['#78bd5c','#47923c','#2c6628'];
+  [[6,78,10],[24,80,9],[44,76,7],[8,92,11],[22,104,12],[6,128,14],[28,140,12],[12,165,16],[34,182,14],[10,205,18],[36,222,14],[4,236,12]].forEach(([x,y,r])=>blob(x,y,r,GB));
+  R('#d8ccb0',0,146,8,22); R('#bfb294',0,160,8,8);
+  for(let i=0;i<34;i++){ const x=Math.floor(rnd()*44), y=90+Math.floor(rnd()*140); R('#ffa3c4',x,y,1,1); if(rnd()<.4) R('#ffffff',x+1,y,1,1); }
+  // 右下:白壁と瓦屋根の家
+  R('#5f6168',126,178,34,9); for(let x=126;x<160;x+=3) R('#45474d',x,178,1,9);
+  R('#2e2e32',126,187,34,2); R('#f3f1ea',134,189,26,51);
+  R('#3b2a20',134,189,26,2); R('#3b2a20',134,189,2,51); R('#3b2a20',150,200,10,2);
+  R('#e9e7df',118,212,12,10); R('#8a8a8a',118,222,12,2);
+}
+
+// ---- 音 ----
+let ac=null, soundOn=true;
+function beep(f,d=.08,type='square',v=.06){
+  if(!soundOn) return;
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=f;
+    g.gain.value=v; g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime+d);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+d);
+  }catch(e){}
+}
+
+// ---- 「さくらさくら」(日本古謡)のメロディ。ハートを取るたびに1音ずつ進む ----
+const N5={E:659.3,F:698.5,A:880,B:987.8,C:1046.5};
+const SAKURA=("AAB AAB ABCB ABAF ECEF EECB ABCB ABAF ECEF EECB AAB AAB EFBAF E").replace(/ /g,'').split('').map(n=>N5[n]);
+let mi=0;
+
+// ---- 状態 ----
+const P={x:W/2-14,y:H-44,w:28,tx:null};
+let items=[], fx=[], score=0, left=GAME_SEC, run=false, spawnT=0, last=0, keyDir=0, btnDir=0;
+let best=0; try{best=+localStorage.getItem('lhc_best')||0}catch(e){}
+
+function pickKind(){
+  const t=KINDS.reduce((a,k)=>a+k.w,0); let r=Math.random()*t;
+  for(const k of KINDS){ if((r-=k.w)<0) return k; } return KINDS[0];
+}
+// 坂の上のおだいりさま
+const D={x:W/2-14,y:54,tx:W/2-14,throwT:0};
+function spawn(){
+  const k=pickKind(), prog=1-left/GAME_SEC;
+  const sx=D.x+18, sy=D.y+12, tx=4+Math.random()*(W-20), vy=30+prog*40+Math.random()*14;
+  const vx=(tx-sx)*vy/(P.y+8-sy);
+  items.push({k, x:sx, y:sy, vx, vy, sw:Math.random()*6.28});
+  D.throwT=.22; D.tx=30+Math.random()*(W-88);
+}
+
+// カラス(ふんを落とす)と忍者(手裏剣を投げる)
+const C={on:false,x:0,y:0,dir:1,drop:0,done:false}, N={on:false,x:0,y:0,flip:false,t:0,thrown:false};
+let crowT=3, ninjaT=7, boarT=10, tAll=0;
+function enemies(dt){
+  boarT-=dt;
+  if(boarT<=0){ boarT=6+Math.random()*2.5; items.push({k:BOAR,x:68,y:62,vx:(Math.random()<.5?-1:1)*(40+Math.random()*15),vy:30+(1-left/GAME_SEC)*14,sw:0,still:true,boar:true}); beep(200,.12,'square'); }
+  crowT-=dt;
+  if(!C.on && crowT<=0){ C.on=true; C.dir=Math.random()<.5?1:-1; C.x=C.dir>0?-24:W; C.y=22+Math.random()*20; C.drop=20+Math.random()*(W-50); C.done=false; beep(520,.06,'triangle'); }
+  if(C.on){
+    C.x+=C.dir*48*dt;
+    if(!C.done && Math.abs(C.x+12-C.drop)<3){ C.done=true; items.push({k:POOP,x:C.x+8,y:C.y+12,vx:0,vy:58,sw:0,still:true}); }
+    if(C.x<-30||C.x>W+6){ C.on=false; crowT=3+Math.random()*2.5; }
+  }
+  ninjaT-=dt;
+  if(!N.on && ninjaT<=0){
+    const L=Math.random()<.5; N.on=true; N.t=0; N.thrown=false; N.flip=!L;
+    N.x=L?2:W-22; N.y=L?110+Math.random()*50:96+Math.random()*50;
+    fx.push({x:N.x+3,y:N.y-2,t:.6,txt:'シュタッ',c:'#ffffff'});
+  }
+  if(N.on){
+    N.t+=dt;
+    if(N.t>.5 && !N.thrown){
+      N.thrown=true;
+      const sx=N.x+10, sy=N.y+8, dx=P.x+14-sx, dy=P.y+10-sy, d=Math.hypot(dx,dy)||1, sp=70+(1-left/GAME_SEC)*30;
+      items.push({k:SHURI,x:sx,y:sy,vx:dx/d*sp,vy:dy/d*sp,sw:0,still:true,spin:true}); beep(1500,.05,'triangle');
+    }
+    if(N.t>1.2){ N.on=false; ninjaT=4.5+Math.random()*2.5; fx.push({x:N.x+3,y:N.y,t:.6,txt:'ドロン',c:'#c9b8d8'}); }
+  }
+}
+
+function step(t){
+  if(!run) return;
+  const dt=Math.min(.05,(t-last)/1000||0); last=t;
+  left-=dt;
+  if(left<=0){ left=0; end(); }
+  // 移動
+  const dir=keyDir||btnDir;
+  if(dir){ P.tx=null; P.x+=dir*110*dt; }
+  else if(P.tx!==null){ P.x+=(P.tx-P.x)*Math.min(1,dt*14); }
+  P.x=Math.max(0,Math.min(W-P.w,P.x));
+  // おだいりさまが歩く
+  D.x+=(D.tx-D.x)*Math.min(1,dt*3); D.throwT=Math.max(0,D.throwT-dt);
+  tAll+=dt; enemies(dt);
+  // 出現
+  spawnT-=dt;
+  if(spawnT<=0){ spawn(); spawnT=.75-(1-left/GAME_SEC)*.4; }
+  // 落下と判定
+  for(const it of items){
+    it.y+=it.vy*dt; it.x+=it.vx*dt; it.sw+=dt*3;
+    if(it.boar){ const t=(it.y-60)/(H-60), lo=Math.max(2,62-t*40), hi=Math.min(W-28,72+t*34);
+      if(it.x<lo){it.x=lo;it.vx=Math.abs(it.vx);} if(it.x>hi){it.x=hi;it.vx=-Math.abs(it.vx);} }
+    const ix=it.still?it.x:it.x+Math.sin(it.sw)*2;
+    if(!it.hit && it.y+12>P.y+8 && it.y<P.y+16 && ix+12>P.x && ix<P.x+P.w){
+      it.hit=true; score=Math.max(0,score+it.k.pt);
+      fx.push({x:ix,y:P.y,t:.7,txt:(it.k.pt>0?'+':'')+it.k.pt,c:it.k.pt>0?'#ffd34d':'#b8b0c8'});
+      if(it.k.pt>0){ beep(SAKURA[mi%SAKURA.length],.22,'triangle',.1); mi++; if(it.k.pt>=5) setTimeout(()=>beep(1760,.08,'triangle',.06),100); }
+      else beep(160,.18,'sawtooth');
+    }
+  }
+  items=items.filter(i=>!i.hit && i.y<H && i.x>-20 && i.x<W+20);
+  fx.forEach(f=>{f.t-=dt;f.y-=20*dt}); fx=fx.filter(f=>f.t>0);
+  render(); hud();
+  if(run) requestAnimationFrame(step);
+}
+
+function render(){
+  cx.clearRect(0,0,W,H); cx.drawImage(bg,0,0);
+  draw(cx,D.throwT>0?SP.dairiT:SP.dairi,Math.round(D.x),D.y,2);
+  if(C.on) draw(cx,(Math.floor(tAll*8)%2)?SP.crowA:SP.crowB,Math.round(C.x),Math.round(C.y),2,C.dir<0);
+  if(N.on) draw(cx,SP.ninja,Math.round(N.x),Math.round(N.y),2,N.flip);
+  for(const it of items){
+    if(it.boar){ draw(cx,(Math.floor(it.sw*3)%2)?SP.boarA:SP.boarB,Math.round(it.x),Math.round(it.y),2,it.vx<0); continue; }
+    const sp=it.spin?((Math.floor(it.sw*4)%2)?SP.shuriA:SP.shuriB):SP[it.k.s];
+    draw(cx,sp,Math.round(it.still?it.x:it.x+Math.sin(it.sw)*2),Math.round(it.y),2);
+  }
+  draw(cx,SP.hina,Math.round(P.x),P.y,2);
+  cx.font='10px "DotGothic16",monospace'; cx.textAlign='center';
+  for(const f of fx){ cx.fillStyle='#1a0f1f'; cx.fillText(f.txt,f.x+8,f.y+1); cx.fillStyle=f.c; cx.fillText(f.txt,f.x+7,f.y); }
+}
+function hud(){
+  $('sc').textContent=score; $('tm').textContent=Math.ceil(left);
+  $('tb').style.width=(left/GAME_SEC*100)+'%';
+}
+
+function start(){
+  items=[]; fx=[]; score=0; left=GAME_SEC; spawnT=.6; P.x=W/2-14; P.tx=null; mi=0; D.x=D.tx=W/2-14; C.on=false; N.on=false; crowT=3; ninjaT=7; boarT=10; tAll=0;
+  $('startOv').hidden=true; $('endOv').hidden=true;
+  run=true; last=performance.now(); beep(660,.1); setTimeout(()=>beep(990,.12),110);
+  requestAnimationFrame(step);
+}
+function end(){
+  run=false;
+  if(score>best){ best=score; try{localStorage.setItem('lhc_best',best)}catch(e){} }
+  $('endSc').textContent=score;
+  const m=$('endMsg'); m.textContent='';
+  if(score>=GACHA_SCORE){
+    const d=new Date(), hh=String(d.getHours()).padStart(2,'0'), mm=String(d.getMinutes()).padStart(2,'0');
+    const code=String(Math.floor(1000+Math.random()*9000));
+    const box=document.createElement('div'); box.className='ok';
+    const s=document.createElement('strong'); s.textContent='ハートご縁ガチャ 1回OK!';
+    const c=document.createElement('div'); c.className='code'; c.textContent='No.'+code;
+    const p=document.createElement('p'); p.textContent=hh+':'+mm+' スクリーンショットをとって、スタッフに見せてね';
+    box.append(s,c,p); m.append(box);
+    [880,1100,1320,1760].forEach((f,i)=>setTimeout(()=>beep(f,.12),i*120));
+  }else{
+    const p=document.createElement('p'); p.textContent='あと '+(GACHA_SCORE-score)+' 点でガチャ! もう一度挑戦してね';
+    m.append(p); beep(440,.15); setTimeout(()=>beep(330,.2),160);
+  }
+  $('endOv').hidden=false; $('againBtn').focus();
+  showBest(); render();
+}
+function showBest(){ $('best').textContent= best? 'このスマホでの最高点 '+best+' 点':''; }
+
+// ---- 操作 ----
+function toX(e){ const r=cv.getBoundingClientRect(); return (e.clientX-r.left)/r.width*W - P.w/2; }
+cv.addEventListener('pointerdown',e=>{ if(run){ P.tx=toX(e); cv.setPointerCapture(e.pointerId);} });
+cv.addEventListener('pointermove',e=>{ if(run && (e.buttons||e.pointerType==='touch')) P.tx=toX(e); });
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'){keyDir=-1;e.preventDefault();}
+  if(e.key==='ArrowRight'){keyDir=1;e.preventDefault();}
+});
+addEventListener('keyup',e=>{ if((e.key==='ArrowLeft'&&keyDir<0)||(e.key==='ArrowRight'&&keyDir>0)) keyDir=0; });
+[['lb',-1],['rb',1]].forEach(([id,d])=>{
+  const b=$(id);
+  b.addEventListener('pointerdown',e=>{btnDir=d;e.preventDefault();});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{ if(btnDir===d) btnDir=0; }));
+});
+$('startBtn').addEventListener('click',start);
+$('againBtn').addEventListener('click',start);
+$('snd').addEventListener('click',e=>{ soundOn=!soundOn; e.currentTarget.textContent=soundOn?'音 ON':'音 OFF'; e.currentTarget.setAttribute('aria-pressed',soundOn); });
+
+// ---- 説明の表示 ----
+$('goalTxt').textContent=GAME_SEC+'秒で '+GACHA_SCORE+'点以上 とれたら、ハートご縁ガチャ!';
+$('gachaTxt').textContent=GAME_SEC+'秒で '+GACHA_SCORE+'点以上とれた人は、ハートご縁ガチャを1回まわせます。';
+// ---- 協賛者(了承をいただいた方のお名前をここに入れます)----
+const SPONSORS = [];
+SPONSORS.forEach(n=>{ const li=document.createElement('li'); li.textContent=n; $('sponList').append(li); });
+$('sponEmpty').hidden = SPONSORS.length>0;
+// ---- 説明画面 ----
+let opener=null;
+document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{ opener=b; if(run){ run=false; paused=true; } const d=$(b.dataset.open); d.hidden=false; d.querySelector('.close').focus(); }));
+let paused=false;
+const closeAll=()=>{ document.querySelectorAll('.dlg').forEach(d=>d.hidden=true); opener&&opener.focus(); if(paused){ paused=false; run=true; last=performance.now(); requestAnimationFrame(step); } };
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
+document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{ if(e.target===d) closeAll(); }));
+addEventListener('keydown',e=>{ if(e.key==='Escape') closeAll(); });
+// ---- 画面の大きさをそろえる ----
+const wrap=$('wrap'), scr=$('scr');
+const fit=()=>{ const w=wrap.clientWidth, h=wrap.clientHeight; const sw=Math.max(120,Math.min(w,h*2/3)); scr.style.width=sw+'px'; scr.style.height=(sw*1.5)+'px'; };
+const ro=new ResizeObserver(fit); ro.observe(wrap); fit();
+const lg=$('legend');
+[...KINDS,POOP,SHURI,BOAR].forEach(k=>{
+  const li=document.createElement('li'), c=document.createElement('canvas');
+  c.width=13; c.height=8; draw(c.getContext('2d'),SP[k.s],0,0,1);
+  const t=document.createElement('span'); t.textContent=k.name+' '+k.note;
+  li.append(c,t); lg.append(li);
+});
+showBest(); hud();
+document.fonts && document.fonts.ready.then(render); render();
+}
+</script>
+</body>
+</html>
