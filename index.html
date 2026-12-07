@@ -102,6 +102,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .close{display:block;width:100%;margin-top:12px;min-height:44px;background:var(--pink);color:#1c1030;border:0;font-size:16px}
 .spon{list-style:none;padding:0;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px}
 .spon li{padding:4px 10px;border:2px solid var(--pink);font-size:14px}
+.formbtn{display:flex;align-items:center;justify-content:center;min-height:46px;margin-top:6px;padding:6px 12px;background:var(--gold);color:#1c1030;text-decoration:none;text-align:center;font-size:16px;box-shadow:0 4px 0 #a07a10}
+.formbtn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 </style>
 <div class="dlg" id="howDlg" hidden role="dialog" aria-modal="true" aria-labelledby="howT">
   <div class="panel">
@@ -126,6 +128,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
     <h4>ご縁のハートを書いて下さった方</h4>
     <ul class="spon" id="sponList"></ul>
     <p class="note" id="sponEmpty">お名前は、ご本人の了承をいただいたうえで、ここでご紹介します。</p>
+    <h4>あなたも「ご縁のハート」を書いてみませんか?</h4>
+    <p>ご縁のエピソードや、大切にしている言葉をお寄せください。しめきり:2027年2月28日(日)</p>
+    <a class="formbtn" href="https://docs.google.com/forms/d/e/1FAIpQLSc34A-9Va0QQ0JbcIvFb0_UQ7jFvdcMHjqfBQIT4-Cddt3tig/viewform" target="_blank" rel="noopener">ご縁のハートを書く(Googleフォーム)</a>
     <button class="close" data-close>とじる</button>
   </div>
 </div>
